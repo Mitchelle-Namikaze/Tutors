@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en" data-look="ocean" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <title>Namikaze Tutors</title>
+  <meta name="claude:search" content="Namikaze Tutors is a learning app for a small tutoring programme. Students follow lessons in web design or computer skills, practise in a live code editor, a practice spreadsheet, document and slide tool, typing trainer and fishing game, then take quizzes. The tutor sees progress, marks work, records attendance and teaches from slides. Ocean blue and pink looks built around a large wave.">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#04102a">
+  <meta name="description" content="Learn. Practise. Create. Web design and computer skills with Namikaze Tutors.">
+  <link rel="icon" type="image/png" href="./assets/favicon-32.png">
+  <link rel="apple-touch-icon" href="./assets/icon-192.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="preload" href="./assets/fonts/gabarito.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./css/app.css">
+  <link rel="stylesheet" href="./css/labs.css">
+  <script>try { document.documentElement.dataset.theme = JSON.parse(localStorage.getItem('namikaze:theme2')) || 'dark'; } catch { /* first visit */ }</script>
+</head>
+<body>
+  <div id="splash" aria-hidden="true"><img src="./assets/mark.png" alt=""><i></i></div>
+
+  <section id="login" hidden>
+    <div class="art">
+      <svg class="bigwave" viewBox="0 0 800 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle cx="604" cy="430" r="62" class="orb"/><path class="b4" d="M0 470Q180 380 330 470T800 430V900H0z"/><path class="b3" d="M0 650C150 650 250 530 330 370C400 230 540 150 660 200C760 242 800 340 768 420C750 346 698 306 638 318C548 336 512 440 562 540C612 640 720 670 800 660V900H0z"/><path class="b2" d="M0 700C190 700 290 600 370 450C430 336 530 250 640 272C704 286 744 324 752 370C718 330 672 316 626 330C536 358 508 456 554 550C602 650 720 700 800 694V900H0z"/><path class="b1" d="M0 740C200 752 330 670 420 520C450 470 480 430 514 400C492 480 512 560 562 620C622 690 720 726 800 722V900H0z"/><g class="spray"><circle cx="766" cy="446" r="7"/><circle cx="744" cy="478" r="5"/><circle cx="784" cy="484" r="4"/><circle cx="762" cy="512" r="5"/><circle cx="724" cy="452" r="3"/></g><path class="b0" d="M0 806Q110 766 220 802T440 806T660 796T800 806V900H0z"/></svg>
+      <div class="art-top"><img src="./assets/mark.png" alt="WindWave Interactive"><span>Namikaze Tutors</span></div>
+      <h1>Learn. <br>Practise. <br>Create.</h1>
+    </div>
+    <div class="signin"><div class="signin-in">
+      <h2>Welcome</h2>
+      <p id="login-lead">Sign in with the email and password from your tutor.</p>
+      <form id="login-form">
+        <label for="email">Email</label><input id="email" type="email" autocomplete="username" inputmode="email" required>
+        <label for="password">Password</label><div class="peek"><input id="password" type="password" autocomplete="current-password" required><button type="button" data-peek>Show</button></div>
+        <button class="btn big" type="submit">Sign in</button>
+      </form>
+      <div id="demo" hidden></div>
+      <p id="login-msg" role="status"></p>
+      <footer><span>Powered by WindWave Interactive</span><button class="iconbtn" data-theme-toggle aria-label="Change between light and dark"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4v16a8 8 0 0 0 0-16z" fill="currentColor"/></svg></button></footer>
+    </div></div>
+  </section>
+
+  <div id="shell" hidden>
+    <a class="skip-link" href="#page" onclick="event.preventDefault();document.getElementById('page').focus()">Skip to content</a>
+    <nav id="nav" aria-label="Main"></nav>
+    <div id="bar"><span id="sync" role="status" hidden></span><button class="iconbtn" data-theme-toggle aria-label="Change between light and dark"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4v16a8 8 0 0 0 0-16z" fill="currentColor"/></svg></button><a id="me" href="#account" aria-label="Your account"></a></div>
+    <main id="page" tabindex="-1"></main>
+  </div>
+  <div id="toasts" aria-live="polite"></div>
+
+  <script src="./js/config.js"></script>
+  <script type="module" src="./js/app.js"></script>
+  <script>setTimeout(() => { if (!window.__started) { document.getElementById('splash')?.remove(); document.getElementById('login').hidden = false; document.getElementById('login-msg').textContent = 'The app did not finish loading. Check your connection and refresh.'; } }, 12000);</script>
+</body>
+</html>
