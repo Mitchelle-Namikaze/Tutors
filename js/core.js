@@ -35,6 +35,7 @@ const P = {
   calendar: '<rect x="3.500" y="5" width="17" height="15.500" rx="2"/><path d="M3.500 10h17M8 3v4M16 3v4M9 15l2 2 4-4"/>', teach: '<path d="M3 5h18v11H3zM12 16v4M8 21l4-3 4 3"/>', check: '<path d="m5 12.500 4.500 4.500L19 7.500"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M18.700 5.300l-1.400 1.400M6.700 17.300l-1.400 1.400"/>', moon: '<path d="M20 14.500A8.500 8.500 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500z"/>',
   left: '<path d="M14.500 5.500 8 12l6.500 6.500"/>', right: '<path d="M9.500 5.500 16 12l-6.500 6.500"/>', play: '<path d="M7 5v14l12-7z"/>', plus: '<path d="M12 5v14M5 12h14"/>', copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/>', out: '<path d="M14 4h6v16h-6M4 12h11M11 8l4 4-4 4"/>',
+  search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.500 15.500 5 5"/>', chat: '<path d="M4 5h16v11h-9l-5 4v-4H4z"/>', send: '<path d="M4 12 20 4l-5 16-4-6.500z"/>', medal: '<circle cx="12" cy="14.500" r="5.500"/><path d="M8.500 10 5 3h5l2 4 2-4h5l-3.500 7"/>', clock: '<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/>', print: '<path d="M7 9V4h10v5M7 17H4V9h16v8h-3M7 14h10v6H7z"/>', sound: '<path d="M4 9.500v5h4l5 4v-13l-5 4zM16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/>', flag: '<path d="M5 21V4c4-2.500 8 2.500 14 0v9c-6 2.500-10-2.500-14 0"/>', bolt: '<path d="M13 3 5 13.500h6L10 21l9-11h-6.500z"/>',
   bulb: '<path d="M9 18h6M10 21h4M8.500 15C6.500 13.700 6 12 6 10a6 6 0 0 1 12 0c0 2-.5 3.700-2.500 5z"/>', down: '<path d="M12 4v11M7.500 11l4.500 4.500 4.500-4.500M4 20h16"/>', full: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',
   folder: '<path d="M3 6h6l2 2.500h10V19H3z"/>', trash: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>',
 };
@@ -43,7 +44,7 @@ export const icon = (n, s = 22) => `<svg class="ic" width="${s}" height="${s}" v
 export function toast(text, kind = '') {
   const t = document.createElement('div');
   t.className = 'toast ' + kind; t.textContent = text;
-  $('#toasts').append(t);
+  const box = $('#toasts'); while (box.childElementCount > 2) box.firstElementChild.remove(); box.append(t);
   setTimeout(() => { t.classList.add('bye'); setTimeout(() => t.remove(), 300); }, kind === 'bad' ? 5000 : 3200);
 }
 

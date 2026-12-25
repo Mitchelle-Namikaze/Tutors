@@ -1,5 +1,7 @@
 // The live code lab: editor with tabs and colours, sandboxed preview, console, and goals that check themselves.
 import { $, $$, safe, rich, on, icon, toast, splash } from '../core.js';
+import { tidy } from './tidy.js';
+import { check, explain } from './check.js';
 import { images } from '../content/web-labs.js';
 
 /* ---------- colouring ---------- */
@@ -69,12 +71,13 @@ export function codeLab(root, opts) {
     ${goals.length ? `<div class="goals" aria-label="Goals"></div>` : ''}
     <div class="lab-switch" role="tablist"><button data-pane="code" class="on">Code</button><button data-pane="page">Page</button></div>
     <section class="ed" aria-label="Code editor">
-      <div class="ed-tabs">${names.map(n => `<button data-file="${n}">${n}</button>`).join('')}<span class="sp"></span><button class="quiet" data-reset title="Start again">${icon('review', 18)}<span>Reset</span></button></div>
+      <div class="ed-tabs">${names.map(n => `<button data-file="${n}">${n}</button>`).join('')}<span class="sp"></span><button data-tidy title="Line up the code">Tidy</button><button class="quiet" data-reset title="Start again">${icon('review', 18)}<span>Reset</span></button></div>
       <div class="ed-box"><div class="ed-nums" aria-hidden="true"></div><div class="ed-area"><pre aria-hidden="true"></pre><textarea id="code-area" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="Code"></textarea></div></div>
+      <div class="chk" role="status"></div>
       <div class="ed-keys" aria-label="Symbols"></div>
     </section>
     <section class="pv" aria-label="Your page">
-      <div class="pv-bar"><b></b><button class="quiet" data-run title="Run again">${icon('review', 18)}</button><button class="quiet" data-full title="Full screen">${icon('full', 18)}</button></div>
+      <div class="pv-bar"><b></b><button class="quiet phonebtn" data-phone title="See it as on a phone" aria-pressed="false"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="2.500" width="10" height="19" rx="2"/><path d="M11 18.500h2"/></svg></button><button class="quiet" data-run title="Run again">${icon('review', 18)}</button><button class="quiet" data-full title="Full screen">${icon('full', 18)}</button></div>
       <div class="pv-frame"><iframe title="Preview of your page" sandbox="allow-scripts"></iframe><div class="pv-alert" hidden><p></p><button class="btn small">OK</button></div></div>
       <div class="con"><b>Console</b><div class="con-out" role="log"></div></div>
     </section>
@@ -91,19 +94,25 @@ export function codeLab(root, opts) {
   const scroll = () => { pre.style.transform = `translate(${-ta.scrollLeft}px,${-ta.scrollTop}px)`; nums.style.transform = `translateY(${-ta.scrollTop}px)`; };
   const open = n => { cur = n; ta.value = files[n]; ta.scrollTop = ta.scrollLeft = 0; $$('[data-file]', root).forEach(b => b.classList.toggle('on', b.dataset.file === n)); $('.ed-keys', root).innerHTML = KEYS[n.split('.').pop()].map(k => `<button data-key="${safe(k)}">${safe(k)}</button>`).join(''); if (n.endsWith('.html') && n !== pageName) { pageName = n; run(); } draw(); };
   const line = (k, v) => { const p = document.createElement('p'); p.className = k; p.textContent = v; out.append(p); out.scrollTop = 1e6; };
+  function advise() {
+    if (opts.noCheck) { $('.chk', root).innerHTML = '<span class="tidy off">The checker is off in challenges. Read the code like a detective.</span>'; return; }
+    const L = check(files), el = $('.chk', root), was = $('details', el)?.open;
+    el.innerHTML = !L.length ? `<span class="tidy">${icon('check', 16)} No mistakes found in your HTML and CSS</span>` : `<details ${was ? 'open' : ''}><summary>${L.length} ${L.length === 1 ? 'thing' : 'things'} to check</summary><ul>${L.slice(0, 8).map(x => `<li><button data-at="${safe(x.file)}:${x.line}"><b>${names.length > 1 ? safe(x.file) + ', line' : 'Line'} ${x.line}</b> ${safe(x.msg)}</button></li>`).join('')}</ul></details>`;
+  }
   function run() {
     if (dead) return;
+    advise();
     out.textContent = ''; $('.pv-alert', root).hidden = true;
     const b = build(files, pageName); map = b.where; view.srcdoc = b.out;
     $('.pv-bar b', root).textContent = new DOMParser().parseFromString(files[pageName], 'text/html').title || pageName;
     if (goals.length && done.size < goals.length) probe.srcdoc = build(files, 'index.html', goals).out;
   }
-  let timer; const later = () => { clearTimeout(timer); timer = setTimeout(() => { run(); opts.onSave?.(structuredClone(files)); }, 550); };
+  let timer, dirty = false; const later = () => { dirty = true; clearTimeout(timer); timer = setTimeout(() => { dirty = false; run(); opts.onSave?.(structuredClone(files)); }, 550); };
   function message(e) {
     const m = e.data; if (!m?.nt) return;
     if (e.source === view.contentWindow) {
       if (m.k === 'log') line('', m.v);
-      if (m.k === 'err') { if (m.v?.m) { const [f, n] = map(m.v.line); line('bad', `${m.v.m}${n > 0 ? ` (${f}, line ${n})` : ''}`); } else line('bad', m.v); }
+      if (m.k === 'err') { if (m.v?.m) { const [f, n] = map(m.v.line); line('bad', `${m.v.m}${n > 0 ? ` (${f}, line ${n})` : ''}`); const why = explain(m.v.m); if (why) line('tip', why); } else line('bad', m.v); }
       if (m.k === 'alert') { const a = $('.pv-alert', root); $('p', a).textContent = m.v; a.hidden = false; }
       if (m.k === 'nav') { const f = m.v.replace(/^\.\//, '').split('#')[0]; if (files[f] !== undefined) { pageName = f; run(); } else line('', /^https?:/.test(m.v) ? `This link opens ${m.v}` : `File not found: ${m.v}`); }
     }
@@ -138,9 +147,22 @@ export function codeLab(root, opts) {
   on(root, 'click', '[data-file]', (e, b) => open(b.dataset.file));
   on(root, 'click', '.lab-switch [data-pane]', (e, b) => { lab.dataset.pane = b.dataset.pane; $$('.lab-switch button', root).forEach(x => x.classList.toggle('on', x === b)); if (b.dataset.pane === 'page') run(); });
   on(root, 'click', '[data-run]', run);
+  on(root, 'click', '[data-tidy]', () => { const t = tidy(cur, ta.value); if (t === ta.value) return toast('Your code is already lined up.'); const p = ta.scrollTop; ta.focus(); ta.select(); type(t); ta.setSelectionRange(0, 0); ta.scrollTop = p; files[cur] = ta.value; draw(); later(); toast('Lined up. What is inside something now stands further to the right.'); });
+  on(root, 'click', '[data-phone]', (e, b) => b.setAttribute('aria-pressed', $('.pv-frame', root).classList.toggle('phone')));
+  on(root, 'click', '[data-at]', (e, b) => { const [f, n] = b.dataset.at.split(':'); if (f !== cur) open(f); const L = ta.value.split('\n'), i = L.slice(0, n - 1).join('\n').length + (n > 1 ? 1 : 0); ta.focus(); ta.setSelectionRange(i, i + (L[n - 1] || '').length); ta.scrollTop = Math.max(0, (n - 4) * 24); });
   on(root, 'click', '[data-full]', () => { const p = $('.pv', root); document.fullscreenElement ? document.exitFullscreen() : p.requestFullscreen?.().catch(() => p.classList.toggle('big')); if (!p.requestFullscreen) p.classList.toggle('big'); });
   on(root, 'click', '.pv-alert button', () => { $('.pv-alert', root).hidden = true; });
   on(root, 'click', '[data-reset]', () => { files[cur] = (opts.start || opts.files)[cur]; ta.value = files[cur]; draw(); later(); toast(`${cur} is back to the start`); });
   drawGoals(); open(cur); run();
-  return { stop() { dead = true; clearTimeout(timer); removeEventListener('message', message); }, files, insert(name, text) { open(name); const at = name.endsWith('.html') && /<\/body>/i.test(ta.value) ? ta.value.search(/<\/body>/i) : ta.value.length; ta.focus(); ta.setSelectionRange(at, at); type(text); lab.dataset.pane = 'code'; } };
+  return { stop() { if (dirty) opts.onSave?.(structuredClone(files)); dead = true; clearTimeout(timer); removeEventListener('message', message); }, files, insert(name, text) { open(name); const at = name.endsWith('.html') && /<\/body>/i.test(ta.value) ? ta.value.search(/<\/body>/i) : ta.value.length; ta.focus(); ta.setSelectionRange(at, at); type(text); lab.dataset.pane = 'code'; } };
+}
+
+// The whole project as one ordinary HTML file, to open anywhere or send to a friend.
+export function oneFile(files) {
+  let h = files['index.html'] || '';
+  h = h.replace(/<link\b[^>]*>/gi, t => { const f = t.match(/href\s*=\s*["']?(?:\.\/)?([^"'\s>]+)/i)?.[1]; return /stylesheet/i.test(t) && files[f] !== undefined ? `<style>\n${files[f]}</style>` : t; });
+  let end = '';
+  h = h.replace(/<script\b([^>]*)>\s*<\/script\s*>/gi, (t, a) => { const f = a.match(/\bsrc\s*=\s*["']?(?:\.\/)?([^"'\s>]+)/i)?.[1]; if (files[f] === undefined) return t; const x = `<script>\n${files[f].replace(/<\/script/gi, '<\\/script')}</script>`; if (/\bdefer\b/i.test(a)) { end += x + '\n'; return ''; } return x; });
+  h = h.replace(/(\bsrc\s*=\s*["'])(?:\.\/)?(images\/[^"']+)(["'])/gi, (t, a, f, z) => images[f] ? a + images[f] + z : t);
+  return end ? (/<\/body>/i.test(h) ? h.replace(/<\/body>/i, () => end + '</body>') : h + end) : h;
 }

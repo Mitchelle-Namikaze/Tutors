@@ -1,6 +1,6 @@
 // Keeps the whole app on the device, so lessons open without internet.
 // Change VERSION each time you publish new files. Everyone then gets the update on their next visit.
-const VERSION = 'namikaze-v2.0';
+const VERSION = 'namikaze-v3.0';
 const FILES = [
   './', './index.html', './js/config.js',
   './assets/favicon-32.png',
@@ -12,13 +12,18 @@ const FILES = [
   './assets/mark.png',
   './css/app.css',
   './css/labs.css',
+  './css/v3.css',
   './js/app.js',
+  './js/content/challenges.js',
   './js/content/lessons.js',
   './js/content/office-labs.js',
   './js/content/quizzes.js',
+  './js/content/studio.js',
+  './js/content/typing-course.js',
   './js/content/web-labs.js',
   './js/core.js',
   './js/data.js',
+  './js/labs/check.js',
   './js/labs/code.js',
   './js/labs/computer.js',
   './js/labs/desktop.js',
@@ -26,10 +31,15 @@ const FILES = [
   './js/labs/frame.js',
   './js/labs/sheet.js',
   './js/labs/slides.js',
+  './js/labs/tidy.js',
   './js/labs/typing.js',
   './js/views/account.js',
+  './js/views/messages.js',
+  './js/views/plan.js',
+  './js/views/practise.js',
   './js/views/student.js',
   './js/views/tutor.js',
+  './js/views/typing.js',
   './js/views/wave.js',
   './manifest.webmanifest',
   './vendor/supabase.js',

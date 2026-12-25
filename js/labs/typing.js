@@ -1,9 +1,11 @@
 // Typing trainer (finger guide, live keyboard, weak-key practice) and the fishing game.
+import { codeLines, raceTexts, typingSteps, wordBank } from '../content/typing-course.js';
 import { $, $$, on, safe, icon, shuffle, clamp, splash } from '../core.js';
-const F = { lp: 'qaz1', lr: 'wsx2', lm: 'edc3', li: 'rfvtgb45', ri: 'yhnujm67', rm: 'ik,8', rr: 'ol.9', rp: "p;/0-'?:" };
+const F = { lp: 'qaz1', lr: 'wsx2', lm: 'edc3', li: 'rfvtgb45', ri: 'yhnujm67', rm: 'ik,8', rr: 'ol.9', rp: "p;/0-'?:=[]" };
+const LOW = { ':': ';', '?': '/', '<': ',', '>': '.', '"': "'", '{': '[', '}': ']', '+': '=', '_': '-', '!': '1', '(': '9', ')': '0', '*': '8' }; // the key under a Shift symbol
 const NAME = { lp: 'left little finger', lr: 'left ring finger', lm: 'left middle finger', li: 'left index finger', ri: 'right index finger', rm: 'right middle finger', rr: 'right ring finger', rp: 'right little finger', th: 'thumb' };
-const finger = c => c === ' ' ? 'th' : Object.keys(F).find(k => F[k].includes(c.toLowerCase())) || 'rp';
-const needShift = c => /[A-Z?:!"]/.test(c);
+const finger = c => (c = LOW[c] || c, c) === ' ' ? 'th' : Object.keys(F).find(k => F[k].includes(c.toLowerCase())) || 'rp';
+const needShift = c => /[A-Z]/.test(c) || c in LOW;
 const W = {
   home: 'sad lad dad fall ask all lass flask salad falls asks add dads'.split(' '),
   easy: 'sun sea fish boat rice palm rain wind book pen door road hill farm milk salt shop song drum ball goat bird tree leaf moon star hand foot'.split(' '),
@@ -16,46 +18,56 @@ const drill = (k, n) => Array.from({ length: n }, () => Array.from({ length: 4 }
 export const LEVELS = {
   home: ['Home row', () => drill('asdfjkl;', 4) + ' ' + pick(W.home, 5).join(' ')], top: ['Top row', () => drill('qwertyuiop', 4) + ' ' + pick(['we', 'you', 'try', 'your', 'power', 'write', 'type', 'quiet', 'top', 'route', 'poet'], 6).join(' ')],
   bottom: ['Bottom row', () => drill('zxcvbnm', 4) + ' ' + pick(['van', 'cab', 'mix', 'zinc', 'cabin', 'bench', 'melon', 'box', 'next'], 6).join(' ')], words: ['Words', () => pick([...W.easy, ...W.mid], 11).join(' ')],
-  caps: ['Capitals', () => pick(['Kenema', 'Bo', 'Makeni', 'Freetown', 'Kono', 'Isata', 'Mohamed', 'Fatu', 'Lungi', 'Bonthe'], 9).join(' ')], lines: ['Sentences', () => pick(LINES, 2).join(' ')],
+  caps: ['Capitals', () => pick(['Kenema', 'Bo', 'Makeni', 'Freetown', 'Kono', 'Isata', 'Mohamed', 'Fatu', 'Lungi', 'Bonthe'], 9).join(' ')], lines: ['Sentences', () => pick(LINES, 2).join(' ')], code: ['Code', () => pick(codeLines, 4).join(' ')],
 };
+// Text for one step of the course: new keys first, then real words made only of known letters.
+export function stepText(step) {
+  const i = typingSteps.indexOf(step), known = typingSteps.slice(0, i + 1).map(s => s.keys).join('').toLowerCase(), old = typingSteps.slice(0, i).map(s => s.keys).join('');
+  if (step.id === 't12') return pick(['Freetown', 'Bo', 'Kenema', 'Makeni', 'Monday', 'Friday', 'April', 'Isata', 'Musa', 'Lumley', 'Kono', 'Aberdeen'], 8).join(' ');
+  const can = wordBank.filter(w => [...w].every(c => known.includes(c)) && [...w].some(c => step.keys.includes(c))), k = step.keys;
+  return [drill(k, 3), old ? drill(k + k + old, 3) : drill(k, 4), can.length > 2 ? pick(can, 6).join(' ') : drill(k + k + (old || ''), 4)].join(' ').replace(/ ([,.])/g, '$1');
+}
+export const stars = (r, step) => r.a >= 97 && r.w >= 10 ? 3 : r.a >= 93 ? 2 : r.a >= 85 ? 1 : 0;
 export function weakKeys(keys = {}) { return Object.entries(keys).filter(([, [h, m]]) => h + m >= 5 && m / (h + m) >= .12).sort((a, b) => b[1][1] / (b[1][0] + b[1][1]) - a[1][1] / (a[1][0] + a[1][1])).slice(0, 6).map(e => e[0]); }
-const ROWS = ['qwertyuiop', "asdfghjkl;", 'zxcvbnm,./'];
-const keyboard = () => `<div class="kb" aria-hidden="true">${ROWS.map((r, i) => `<div class="kr r${i}">${i === 2 ? '<span class="k w f-lp" data-k="shiftL">Shift</span>' : ''}${[...r].map(c => `<span class="k f-${finger(c)}" data-k="${safe(c)}">${safe(c.toUpperCase())}${c === 'f' || c === 'j' ? '<u></u>' : ''}</span>`).join('')}${i === 2 ? '<span class="k w f-rp" data-k="shiftR">Shift</span>' : ''}</div>`).join('')}<div class="kr"><span class="k space f-th" data-k=" ">Space</span></div></div>`;
+const ROWS = ['qwertyuiop', "asdfghjkl;", 'zxcvbnm,./'], CODE = ['qwertyuiop[]', "asdfghjkl;'", 'zxcvbnm,./'];
+const keyboard = code => `<div class="kb ${code ? 'code' : ''}" aria-hidden="true">${code ? `<div class="kr nr">${[...'1234567890-='].map(c => `<span class="k f-${finger(c)}" data-k="${c}">${c}</span>`).join('')}</div>` : ''}${(code ? CODE : ROWS).map((r, i) => `<div class="kr r${i}">${i === 2 ? '<span class="k w f-lp" data-k="shiftL">Shift</span>' : ''}${[...r].map(c => `<span class="k f-${finger(c)}" data-k="${safe(c)}">${safe(c.toUpperCase())}${c === 'f' || c === 'j' ? '<u></u>' : ''}</span>`).join('')}${i === 2 ? '<span class="k w f-rp" data-k="shiftR">Shift</span>' : ''}</div>`).join('')}<div class="kr"><span class="k space f-th" data-k=" ">Space</span></div></div>`;
 const hands = () => { const L = [['lp', 14, 46, 50], ['lr', 40, 22, 74], ['lm', 66, 10, 86], ['li', 92, 24, 72]], h = (m, side) => `<svg viewBox="0 0 170 150" class="hand" aria-hidden="true"><g ${m ? 'transform="translate(170 0) scale(-1 1)"' : ''}><path d="M14 88h100q0 10 14 4l0 0q-4 56-58 56-56 0-56-60z" class="palm"/>${L.map(([f, x, y, hh]) => `<rect x="${x}" y="${y}" width="22" height="${hh}" rx="11" class="fg" data-f="${m ? f.replace('l', 'r') : f}"/>`).join('')}<rect x="112" y="84" width="22" height="58" rx="11" transform="rotate(38 123 113)" class="fg" data-f="th"/></g></svg>`; return `<div class="hands">${h(0)}${h(1)}</div>`; };
 
-export function trainer(root, { typing = {}, onRound, level = 'home', only }) {
-  let lv = level, text = '', at = 0, miss = 0, t0 = 0, marks = [], keys = {}, stopped = false;
+export function trainer(root, { typing = {}, onRound, level = 'home', levels = ['home', 'top', 'bottom', 'words', 'caps', 'lines'], fixed, seconds = 0, end: after }) {
+  let lv = level, text = '', at = 0, miss = 0, t0 = 0, marks = [], keys = {}, stopped = false, clock = 0;
   const weak = weakKeys(typing.keys);
-  root.innerHTML = `<div class="trainer"><div class="seg wrap">${Object.entries(LEVELS).map(([k, [n]]) => `<button data-lv="${k}">${n}</button>`).join('')}${weak.length ? `<button data-lv="weak">My tricky keys</button>` : ''}</div>
+  root.innerHTML = `<div class="trainer">${fixed ? '' : `<div class="seg wrap">${levels.map(k => `<button data-lv="${k}">${LEVELS[k][0]}</button>`).join('')}${weak.length ? `<button data-lv="weak">My tricky keys</button>` : ''}</div>`}
+    <div class="live"><span><b data-w>0</b> words a minute</span><span><b data-a>100</b>% correct</span>${seconds ? `<span class="left"><b data-s>${seconds}</b> seconds left</span>` : '<span class="bar"><i data-p style="width:0"></i></span>'}</div>
     <div class="tt" tabindex="-1"><div class="tt-text" aria-live="off"></div><input id="type-here" class="tt-in" aria-label="Type here" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="btn tt-go">Tap here and start typing</button></div>
-    <p class="tt-tip" role="status"></p>${keyboard()}${hands()}</div>`;
+    <p class="tt-tip" role="status"></p><div class="kb-host"></div>${hands()}</div>`;
   const inp = $('#type-here', root), out = $('.tt-text', root), tip = $('.tt-tip', root), go = $('.tt-go', root);
-  function fresh(l = lv) { lv = l; text = lv === 'weak' ? weak.map(k => drill([k, k, finger(k)[0] === 'l' ? 'f' : 'j'], 2)).join(' ') : LEVELS[lv][1](); text = text.trim(); at = miss = t0 = 0; marks = []; keys = {}; inp.value = ''; $$('[data-lv]', root).forEach(b => b.classList.toggle('on', b.dataset.lv === lv)); draw(); }
+  function fresh(l = lv) { lv = l; clearInterval(clock); $('.kb-host', root).innerHTML = keyboard(lv === 'code'); text = fixed ? fixed() : lv === 'weak' ? weak.map(k => drill([k, k, finger(k)[0] === 'l' ? 'f' : 'j'], 2)).join(' ') : LEVELS[lv][1](); text = text.trim(); at = miss = t0 = 0; marks = []; keys = {}; inp.value = ''; if (seconds) $('[data-s]', root).textContent = seconds; $('[data-w]', root).textContent = 0; $('[data-a]', root).textContent = 100; $$('[data-lv]', root).forEach(b => b.classList.toggle('on', b.dataset.lv === lv)); draw(); }
   function draw() {
     out.innerHTML = [...text].map((c, i) => `<span class="${i < at ? marks[i] ? 'bad' : 'ok' : i === at ? 'now' : ''}">${c === ' ' ? ' ' : safe(c)}</span>`).join('');
     const c = text[at]; $$('.k,.fg', root).forEach(k => k.classList.remove('hit', 'also')); if (c === undefined) return;
-    const f = finger(c), sh = needShift(c), low = { ':': ';', '?': '/' }[c] || c.toLowerCase();
+    const f = finger(c), sh = needShift(c), low = LOW[c] || c.toLowerCase();
+    const p = $('[data-p]', root); if (p) p.style.width = at / text.length * 100 + '%'; if (at > 4) $('[data-w]', root).textContent = Math.round(at / 5 / ((performance.now() - t0) / 6e4)); if (at) $('[data-a]', root).textContent = Math.max(0, Math.round((at - miss) / at * 100));
     $(`.k[data-k="${CSS.escape(low)}"]`, root)?.classList.add('hit'); $$(`.fg[data-f="${f}"]`, root).forEach(x => x.classList.add('hit'));
     if (sh) { const s = f[0] === 'l' ? 'R' : 'L'; $(`.k[data-k=shift${s}]`, root).classList.add('also'); $(`.fg[data-f="${s === 'R' ? 'rp' : 'lp'}"]`, root).classList.add('also'); }
     tip.innerHTML = c === ' ' ? 'Press <b>Space</b> with a thumb.' : `Press <b>${safe(c)}</b> with your ${NAME[f]}${sh ? `, while your ${f[0] === 'l' ? 'right' : 'left'} little finger holds Shift` : ''}.`;
     $('.now', out)?.scrollIntoView({ block: 'nearest' });
   }
   function press(c) {
-    if (at >= text.length) return; if (!t0) t0 = performance.now(); const want = text[at], k = want.toLowerCase(), s = keys[k] ||= [0, 0];
+    if (at >= text.length) return; if (!t0) { t0 = performance.now(); if (seconds) clock = setInterval(() => { const s = Math.ceil(seconds - (performance.now() - t0) / 1000), e = $('[data-s]', root); if (!e || stopped) return clearInterval(clock); e.textContent = Math.max(0, s); if (s <= 0) end(); }, 200); } const want = text[at], k = want.toLowerCase(), s = keys[k] ||= [0, 0];
     if (c === want) { if (!marks[at]) s[0]++; at++; } else { if (!marks[at]) { s[1]++; miss++; } marks[at] = 1; out.classList.remove('shake'); void out.offsetWidth; out.classList.add('shake'); }
     draw(); if (at >= text.length) end();
   }
   function end() {
-    const min = (performance.now() - t0) / 6e4, w = Math.max(1, Math.round((text.length / 5) / min)), a = Math.round((text.length - miss) / text.length * 100), was = typing.best || 0;
+    clearInterval(clock); const typed = Math.max(1, at), min = (performance.now() - t0) / 6e4, w = Math.max(1, Math.round((typed / 5) / min)), a = Math.max(0, Math.round((typed - miss) / typed * 100)), was = typing.best || 0;
     onRound({ t: Date.now(), w, a, l: lv }, keys); stopped = false;
     const bad = Object.entries(keys).filter(k => k[1][1]).sort((x, y) => y[1][1] - x[1][1]).slice(0, 4).map(k => k[0] === ' ' ? 'Space' : k[0].toUpperCase());
-    out.innerHTML = `<div class="tt-end"><div><strong>${w}</strong><span>words a minute</span></div><div><strong>${a}%</strong><span>accuracy</span></div><p>${a < 90 ? 'Slow down next time. Correct fingers first, speed later.' : w > was && was ? 'That is your fastest round so far.' : 'Steady and accurate. Well done.'}${bad.length ? ` Practise ${bad.join(', ')}.` : ''}</p><button class="btn" data-again>Next round</button></div>`;
+    out.innerHTML = `<div class="tt-end"><div><strong>${w}</strong><span>words a minute</span></div><div><strong>${a}%</strong><span>accuracy</span></div><p>${a < 90 ? 'Slow down next time. Correct fingers first, speed later.' : w > was && was ? 'That is your fastest round so far.' : 'Steady and accurate. Well done.'}${bad.length ? ` Practise ${bad.join(', ')}.` : ''}</p>${after ? after({ w, a, l: lv }) : ''}<button class="btn ${after ? 'quiet' : ''}" data-again>${after ? 'Do it again' : seconds ? 'Try again' : 'Next round'}</button></div>`; at = text.length;
     tip.textContent = ''; if (a >= 90) splash($('.tt-end', out)); inp.blur(); go.hidden = true;
   }
   inp.addEventListener('input', () => { for (const c of inp.value) press(c === '’' ? "'" : c); inp.value = ''; });
   inp.addEventListener('focus', () => { go.hidden = true; $('.tt', root).classList.add('on'); }); inp.addEventListener('blur', () => { $('.tt', root).classList.remove('on'); if (at < text.length) go.hidden = false; });
   on(root, 'click', '[data-again]', e => { e.stopPropagation(); fresh(); inp.focus(); }); on(root, 'click', '[data-lv]', (e, b) => { fresh(b.dataset.lv); inp.focus({ preventScroll: true }); }); on(root, 'click', '.tt', e => { if (!e.target.closest('[data-again]') && at < text.length) inp.focus({ preventScroll: true }); });
-  fresh(lv); return { stop() { stopped = true; } };
+  fresh(lv); return { stop() { stopped = true; clearInterval(clock); } };
 }
 
 /* ---------- Fishing game ---------- */
@@ -110,4 +122,39 @@ export function fishing(root, { best = 0, onEnd }) {
   on(root, 'click', '[data-go]', (e, b) => begin(+b.dataset.go)); cv.addEventListener('pointerdown', e => { if (run) { e.preventDefault(); inp.focus({ preventScroll: true }); } });
   const vis = () => { if (document.hidden && run) { cancelAnimationFrame(raf); } else if (run) { last = performance.now(); raf = requestAnimationFrame(frame); } }; document.addEventListener('visibilitychange', vis); hud();
   return { stop() { run = false; cancelAnimationFrame(raf); RO.disconnect(); document.removeEventListener('visibilitychange', vis); }, words: () => fish.map(f => f.word) };
+}
+
+/* ---------- One-minute test text ---------- */
+export const minuteText = () => shuffle([...LINES, ...raceTexts.medium]).join(' ');
+
+/* ---------- Poda-poda race ---------- */
+const van = (c, c2, name) => `<svg viewBox="0 0 170 92"><path d="M10 70V28Q10 12 28 12h96q16 0 24 18l8 16q6 3 6 12v12z" fill="${c}"/><path d="M10 50h150v9H10z" fill="${c2}"/><path d="M20 21h24v23H20zM49 21h24v23H49zM78 21h24v23H78zM107 21h15q8 0 13 11l5 12h-33z" fill="#dff4ff"/><path d="M34 12V5h74v7" stroke="#5b4030" stroke-width="3" fill="none"/><path d="M40 3h22v9H40zM66 0h26v12H66z" fill="#b5793f"/><circle cx="42" cy="72" r="15" fill="#1c2430"/><circle cx="42" cy="72" r="6" fill="#cfd8e2"/><circle cx="130" cy="72" r="15" fill="#1c2430"/><circle cx="130" cy="72" r="6" fill="#cfd8e2"/><path d="M157 50h6v8h-6z" fill="#ffd94a"/>${name ? `<text x="70" y="57.500" font-size="9" font-weight="800" font-family="Gabarito,sans-serif" text-anchor="middle" fill="#3a1200">${name}</text>` : ''}</svg>`;
+const keke = `<svg viewBox="0 0 170 92"><path d="M26 70V26q0-14 16-14h52q14 0 22 20l14 22v16z" fill="#1f9d63"/><path d="M42 22h30v26H42zM78 22h16q8 0 14 14l5 12H78z" fill="#dff4ff"/><path d="M26 54h102v7H26z" fill="#ffd94a"/><circle cx="48" cy="74" r="13" fill="#1c2430"/><circle cx="48" cy="74" r="5" fill="#cfd8e2"/><circle cx="118" cy="74" r="13" fill="#1c2430"/><circle cx="118" cy="74" r="5" fill="#cfd8e2"/></svg>`;
+const strip = `<svg class="town" viewBox="0 0 1600 200" preserveAspectRatio="none" aria-hidden="true"><path d="M0 120Q200 10 400 100T800 90T1200 60T1600 120V200H0z" fill="var(--w3)"/></svg>`;
+const house = (x, c, r) => `<g transform="translate(${x} 0)"><path d="M0 62h84v70H0z" fill="${c}"/><path d="M-9 64 42 26l51 38z" fill="${r}"/><path d="M34 92h18v40H34z" fill="#6b3f22"/><path d="M10 78h16v16H10zM60 78h16v16H60z" fill="#dff4ff"/></g>`, palm = x => `<g transform="translate(${x} 0)"><path d="M0 132q4-54 14-92" stroke="#8a5a2b" stroke-width="8" fill="none"/><path d="M14 40q-36-16-54 10 28-10 54-10zM14 40q32-22 58 2-30-8-58-2zM14 40Q2 6-26 6q22 12 40 34zM14 40Q30 8 56 14 32 20 14 40z" fill="#1f8a55"/></g>`;
+const town = [0, 1].map(k => `<svg viewBox="0 0 1200 132" aria-hidden="true">${house(40, '#ffd98a', '#c8362c')}${palm(176)}${house(236, '#a9dcf5', '#7a4a24')}${house(352, '#ffb3a0', '#2f6d8c')}${palm(500)}${palm(556)}${house(630, '#c9ecc3', '#c8362c')}${house(770, '#fff', '#1f7a8c')}${palm(912)}${house(972, '#ffc2dc', '#7a4a24')}${palm(1130)}</svg>`).join('');
+export function race(root, { typing = {}, onEnd }) {
+  const pace = Math.min(90, Math.max(8, typing.best || 10)); let raf = 0, run = false, text = '', at = 0, miss = 0, bad = false, t0 = 0, rivals = [], lvl = 'easy', last = 0, sx = 0, wrongs = {};
+  root.innerHTML = `<div class="race"><div class="road"><div class="hills">${strip}</div><div class="houses">${town}</div><div class="lanes"><i class="line"></i>${['', '', ''].map((_, i) => `<div class="lane"><span class="ride" data-r="${i}">${[van('#e23b2e', '#ffd94a', 'GOD IS ABLE'), keke, van('#2f6fd0', '#fff', '')][i]}<em></em></span></div>`).join('')}<b class="goal"></b></div><div class="race-msg"></div></div>
+    <div class="race-text" tabindex="-1"><div class="rt"></div><input id="race-type" aria-label="Type the sentence" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><p class="mut rt-tip"></p></div></div>`;
+  const inp = $('#race-type', root), rt = $('.rt', root), msg = $('.race-msg', root), rides = $$('.ride', root), houses = $('.houses', root), hills = $('.hills', root);
+  const menu = (h, p) => { msg.hidden = false; msg.innerHTML = `<div class="fish-start"><h2>${h}</h2><p>${p}</p><div class="row mid"><button class="btn" data-race="easy">Short trip</button><button class="btn" data-race="medium">City traffic</button><button class="btn" data-race="hard">Long road</button></div></div>`; };
+  const draw = () => { rt.innerHTML = [...text].map((c, i) => `<span class="${i < at ? 'ok' : i === at ? bad ? 'now bad' : 'now' : ''}">${safe(c)}</span>`).join(''); };
+  const place = () => { const me = at / text.length; [me, ...rivals.map(r => r.x)].forEach((x, i) => { rides[i].style.left = 2 + Math.min(1, x) * 80 + '%'; }); };
+  function frame(now) {
+    if (!run) return; const dt = Math.min(.1, (now - last) / 1000); last = now; const min = (now - t0) / 6e4, wpm = at / 5 / Math.max(.02, min);
+    rivals.forEach(r => { r.v += (r.w * (0.82 + .36 * Math.sin(now / r.p)) - r.v) * dt; r.x += r.v * 5 / text.length / 60 * dt; if (r.x >= 1 && !r.done) r.done = now; });
+    sx -= (30 + wpm * 5) * dt; houses.style.transform = `translateX(${sx % 1200}px)`; hills.style.transform = `translateX(${sx * .12 % 400}px)`; rides[0].querySelector('em').textContent = Math.round(wpm); place(); if (rivals.every(r => r.done) && at < text.length) return finish(now); raf = requestAnimationFrame(frame);
+  }
+  async function begin(l) {
+    lvl = l; text = shuffle(raceTexts[l])[0]; at = miss = 0; bad = false; wrongs = {}; draw(); const f = { easy: .78, medium: .95, hard: 1.1 }[l]; rivals = [{ x: 0, v: 0, w: pace * f, p: 1900 }, { x: 0, v: 0, w: pace * f * .88, p: 1400 }]; $$('.ride em', root).forEach(e => { e.textContent = ''; }); place(); $('.rt-tip', root).textContent = 'Wrong letter? Just press the right one.';
+    inp.value = ''; inp.focus({ preventScroll: true }); for (const n of ['3', '2', '1']) { msg.innerHTML = `<strong>${n}</strong>`; await new Promise(r => setTimeout(r, 650)); if (!root.isConnected) return; } msg.hidden = true; inp.value = ''; run = true; t0 = last = performance.now(); raf = requestAnimationFrame(frame);
+  }
+  function finish(now) {
+    run = false; cancelAnimationFrame(raf); inp.blur(); const w = Math.round(at / 5 / ((now - t0) / 6e4)), a = Math.round((at - miss) / Math.max(1, at) * 100), pos = 1 + rivals.filter(r => r.done && (at < text.length || r.done < now)).length; if (at >= text.length) { rides[0].style.left = '82%'; }
+    onEnd({ pos, w, a, lvl, done: at >= text.length }, wrongs); menu(pos === 1 ? 'You arrived first' : pos === 2 ? 'Second place' : 'The others got there first', `${w} words a minute, ${a}% correct.${pos === 1 ? ' The others get faster as you do.' : ' Correct fingers first. Every mistake costs more time than typing slowly.'}`); if (pos === 1) splash($('h2', msg), 34);
+  }
+  inp.addEventListener('input', () => { for (let c of inp.value) { if (!run) break; if (c === '’') c = "'"; const k = text[at].toLowerCase(), s = wrongs[k] ||= [0, 0]; if (c === text[at]) { if (!bad) s[0]++; at++; bad = false; } else if (!bad) { bad = true; miss++; s[1]++; } if (at >= text.length) { inp.value = ''; draw(); return finish(performance.now()); } } inp.value = ''; draw(); });
+  on(root, 'click', '[data-race]', (e, b) => begin(b.dataset.race)); $('.race-text', root).addEventListener('click', () => { if (run) inp.focus({ preventScroll: true }); });
+  menu('Poda-poda race', 'Type the sentence to drive your red poda-poda. The keke and the blue van drive at about your own best speed.'); return { stop() { run = false; cancelAnimationFrame(raf); }, text: () => text };
 }

@@ -9,7 +9,14 @@ import { docLab } from '../labs/doc.js';
 import { slidesLab } from '../labs/slides.js';
 import { desktopLab } from '../labs/desktop.js';
 import { computerLab } from '../labs/computer.js';
-import { trainer, fishing } from '../labs/typing.js';
+import { trainer } from '../labs/typing.js';
+import { saveRound } from './typing.js';
+import { reader } from './practise.js';
+import { askTutor } from './messages.js';
+import { hwTitle, hwLink, tickHomework, settleHomework, unread } from '../data.js';
+import { oneFile, build } from '../labs/code.js';
+import { starters, reference } from '../content/studio.js';
+import { copy } from '../core.js';
 
 const isWeb = () => D.user.course_slug === 'web-development-1';
 const centre = root => { const m = $('.wavemap', root), b = $('.buoy.me', root) || $$('.buoy', root).pop(); if (m && b) m.scrollLeft = b.offsetLeft - m.clientWidth / 2; };
@@ -17,16 +24,21 @@ const framed = (() => { try { return self !== top; } catch { return true; } })()
 
 /* ---------- Home ---------- */
 export function home(root) {
+  settleHomework();
   const c = courseOf(D.user), next = nextLesson(c, D.progress), due = dueReview().length, st = streak(), h = new Date().getHours();
   const lab = next && labFor(next.id), g = next && doneGoals(next.id).size, sc = next ? best(next.id) : -1;
   const step = !next ? '' : g < (lab?.goals.length || 0) && g > 0 ? 'practice' : g ? 'quiz' : 'notes';
   const fb = D.submissions.filter(s => (s.feedback || s.grade != null) && !(store.get('seen:' + D.user.id, [])).includes(s.id));
+  const hw = D.homework.filter(h => !h.done_at || h.done_at.slice(0, 10) === iso()).sort((a, b) => !!a.done_at - !!b.done_at || (a.due < b.due ? -1 : 1)), msg = unread();
+  const mine = isWeb() && Object.entries(D.state.code || {}).filter(([, v]) => v?.data?.['index.html']).sort((a, b) => b[1].at - a[1].at)[0];
   const week = Array.from({ length: 7 }, (_, i) => addDays(iso(), i - 6)), days = new Set(D.state.days || []);
-  root.innerHTML = `<section class="hero"><div class="hero-in"><div><h1>${h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'}, ${safe(first(D.user.full_name))}</h1>
+  root.innerHTML = `<section class="hero"><span class="sunball"></span><svg class="scene-bg" viewBox="0 0 1320 330" preserveAspectRatio="none" aria-hidden="true"><path class="hill" d="M0 190C120 60 210 40 330 120S520 190 640 96S860 20 980 110S1200 150 1320 60V330H0z"/><path class="hill2" d="M0 210C160 130 260 150 420 190S700 120 840 170S1120 190 1320 130V330H0z"/></svg><div class="hero-in"><div><h1>${h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'}, ${safe(first(D.user.full_name))}</h1>
     <p>${next ? `Next is lesson ${c.lessons.indexOf(next) + 1}: ${safe(next.title)}.` : 'You finished all twelve lessons. Your certificate is ready.'}</p></div>
     ${next ? `<a class="btn big" href="#lesson-${next.id}${step === 'notes' ? '' : '-' + step}">${step === 'notes' ? 'Start the lesson' : step === 'practice' ? 'Continue practising' : 'Take the quiz'}</a>` : `<a class="btn big" href="#certificate">See my certificate</a>`}</div>${waveMap(c, D.progress)}</section>
   <div class="wrap">
     ${fb.length ? `<a class="note-line good" href="#work">${icon('bell')}<span><b>Your tutor replied</b> about ${safe(lessonById(fb[0].lesson_id)?.title || 'your work')}. Read the feedback.</span>${icon('right')}</a>` : ''}
+    ${msg ? `<a class="note-line good" href="#messages">${icon('chat')}<span><b>${plural(msg, 'new message')}</b> from your tutor.</span>${icon('right')}</a>` : ''}
+    ${hw.length ? `<section class="block hwhome"><h2>Homework</h2><ul class="hwlist">${hw.map(h => `<li class="${h.done_at ? 'ok' : ''}"><span class="tick">${h.done_at ? icon('check', 16) : ''}</span><span><b>${safe(hwTitle(h))}</b><small class="${!h.done_at && h.due < iso() ? 'bad' : ''}">${h.done_at ? 'Done' : h.due < iso() ? 'This is late' : h.due === iso() ? 'For today' : 'For ' + nice(h.due)}</small></span>${h.done_at ? '' : h.kind === 'other' ? `<button class="btn quiet small" data-tick="${h.id}">I did it</button>` : `<a class="btn small" href="#${hwLink(h)}">Start</a>`}</li>`).join('')}</ul></section>` : ''}
     <div class="duo">
       <section class="block"><h2>Today</h2><ul class="todo">
         ${next ? `<li><a href="#lesson-${next.id}">${icon('map')}<span><b>${safe(next.title)}</b><small>${sc >= 0 ? `Best quiz score ${sc} of 10. You need ${PASS} to finish.` : safe(next.summary)}</small></span>${icon('right')}</a></li>` : ''}
@@ -36,8 +48,10 @@ export function home(root) {
       <section class="block"><h2>Your progress</h2><div class="nums"><div><strong>${D.progress.size}<small>/12</small></strong><span>lessons finished</span></div><div><strong>${points()}</strong><span>points</span></div><div><strong>${st}</strong><span>${st === 1 ? 'day' : 'days'} in a row</span></div></div>
         <div class="week" aria-label="Days you practised this week">${week.map(d => `<div class="${days.has(d) ? 'on' : ''}"><i>${days.has(d) ? icon('check', 16) : ''}</i><span>${new Date(d + 'T12:00').toLocaleDateString('en-GB', { weekday: 'short' })}</span></div>`).join('')}</div></section>
     </div>
+    ${mine ? `<section class="mypage"><div><h2>Your latest page</h2><p>${safe(mine[0].startsWith('my:') ? mine[0].slice(3) : lessonById(mine[0].replace(/^c:.*/, ''))?.title || 'A challenge')}</p><a class="btn" href="#${mine[0].startsWith('my:') ? 'studio' : mine[0].startsWith('c:') ? 'challenge-' + mine[0].slice(2) : `lesson-${mine[0]}-practice`}">Keep building</a></div><div class="thumb"><iframe title="Your latest page" sandbox="allow-scripts" tabindex="-1"></iframe></div></section>` : ''}
   </div>`;
-  centre(root);
+  if (mine) $('.thumb iframe', root).srcdoc = build(mine[1].data, 'index.html').out;
+  centre(root); on(root, 'click', '[data-tick]', (e, b) => { tickHomework(b.dataset.tick); splash(b); const n = root.cloneNode(false); root.replaceWith(n); home(n); });
 }
 
 /* ---------- Lessons ---------- */
@@ -56,11 +70,11 @@ export function lesson(root, id, step = 'notes') {
     <nav class="steps" aria-label="Lesson steps">${steps.map(([k, t]) => `<a href="#lesson-${id}${k === 'notes' ? '' : '-' + k}" class="${k === step ? 'on' : ''} ${state[k] ? 'ok' : ''}" ${k === step ? 'aria-current="step"' : ''}>${state[k] ? icon('check', 16) : ''}${t}</a>`).join('')}</nav><div class="step"></div></div>`;
   const el = $('.step', root);
   if (step === 'notes') {
-    el.innerHTML = `<article class="notes">${l.sections.map(sectionHtml).join('')}
+    el.innerHTML = `<button class="btn quiet readme"></button><article class="notes">${l.sections.map(sectionHtml).join('')}
       ${l.code ? `<section><h2>${isWeb() ? 'See it in code' : 'Remember this picture'}</h2><div class="sample"><pre>${isWeb() ? paint(l.week === 4 && n > 9 ? 'a.html' : 'a.html', l.code) : safe(l.code)}</pre></div></section>` : ''}
       <section><h2>Words to know</h2><p class="mut">Say what the word means, then turn the card over to check.</p><div class="cards">${l.vocabulary.map(([w, m]) => `<button class="flip-card" aria-label="${safe(w)}. Turn over"><span class="a">${safe(w)}</span><span class="b">${safe(m)}</span></button>`).join('')}</div></section></article>
       <div class="onward"><div><b>Now do it yourself</b><p>${safe(lab.title)}. ${plural(lab.goals.length, 'goal')}, checked as you work.</p></div><a class="btn big" href="#lesson-${id}-practice">Start practice</a></div>`;
-    on(el, 'click', '.flip-card', (e, k) => k.classList.toggle('on')); return;
+    on(el, 'click', '.flip-card', (e, k) => k.classList.toggle('on')); return reader($('.notes', el), $('.readme', el));
   }
   if (step === 'practice') return practice(el, id, lab, done, n);
   if (step === 'quiz') return quiz(el, l, c);
@@ -68,9 +82,10 @@ export function lesson(root, id, step = 'notes') {
 }
 
 function practice(el, id, lab, done) {
-  el.innerHTML = `<p class="lead">${safe(lab.intro)}</p><div class="lab-host"></div><div class="onward" ${done.size === lab.goals.length ? '' : 'hidden'}><div><b>All goals done</b><p>Now check what you remember. You need ${PASS} out of 10.</p></div><a class="btn big" href="#lesson-${id}-quiz">Take the quiz</a></div><p class="skip">${done.size === lab.goals.length ? '' : `Stuck? Open a hint, or <a href="#lesson-${id}-quiz">go to the quiz</a> and come back later.`}</p>`;
+  el.innerHTML = `<p class="lead">${safe(lab.intro)}</p><div class="lab-host"></div><div class="onward" ${done.size === lab.goals.length ? '' : 'hidden'}><div><b>All goals done</b><p>Now check what you remember. You need ${PASS} out of 10.</p></div><a class="btn big" href="#lesson-${id}-quiz">Take the quiz</a></div><p class="skip">${done.size === lab.goals.length ? '' : `Stuck? Open a hint, or <a href="#lesson-${id}-quiz">go to the quiz</a> and come back later.`}</p><div class="help"></div>`;
+  let live = null; if (D.v3) $('.help', el).append(askTutor(() => ({ ref: id, title: lab.title, files: live?.files || null })));
   const host = $('.lab-host', el), onGoal = i => goalDone(id, i), onAll = () => { $('.onward', el).hidden = false; $('.skip', el).textContent = ''; toast('All goals done. Excellent work.', 'good'); splash($('.onward', el)); };
-  if (lab.files) { const saved = loadWork('code', id); return codeLab(host, { files: { ...lab.files, ...(saved || {}) }, start: lab.files, goals: lab.goals, done, onGoal, onAll, onSave: f => saveWork('code', id, f) }).stop; }
+  if (lab.files) { const saved = loadWork('code', id); live = codeLab(host, { files: { ...lab.files, ...(saved || {}) }, start: lab.files, goals: lab.goals, done, onGoal, onAll, onSave: f => saveWork('code', id, f) }); return live.stop; }
   host.innerHTML = `<div class="lab office kind-${lab.kind}"><aside class="goals"></aside><div class="tool"></div></div>`;
   const check = goalPanel($('.goals', host), lab.goals, done, { onGoal, onAll }), tool = $('.tool', host);
   if (lab.kind === 'project') {
@@ -83,6 +98,7 @@ function practice(el, id, lab, done) {
   const { stop } = open(lab.kind, tool, { ...lab, saved: loadWork('office', id), onSave: d => saveWork('office', id, d), onState: check });
   return stop;
 }
+export const openTool = (kind, el, o) => open(kind, el, o);
 const open = (kind, el, o) => ({ sheet: sheetLab, doc: docLab, slides: slidesLab, desktop: desktopLab, computer: computerLab }[kind])(el, o);
 
 /* ---------- Questions ---------- */
@@ -142,11 +158,21 @@ export function work(root) {
 export function studio(root) {
   const saved = D.state.code || {}, names = Object.keys(saved).filter(k => k.startsWith('my:')).sort((a, b) => saved[b].at - saved[a].at);
   if (!names.length) names.push('my:My first idea'); let cur = names[0], lab;
-  root.innerHTML = `<div class="wrap full"><header class="head line"><div><h1>Code studio</h1><p>Your own pages. They save by themselves.</p></div><div class="row"><label class="sel">Project <select id="project"></select></label><button class="btn quiet" data-new>${icon('plus', 18)} New</button>${framed ? '' : `<button class="btn quiet" data-dl>${icon('down', 18)} Download</button>`}</div></header><div class="snips"><span>Add:</span>${snippets.map((s, i) => `<button data-snip="${i}">${s[0]}</button>`).join('')}</div><div class="lab-host"></div></div>`;
-  const load = k => { lab?.stop(); cur = k; const h = $('.lab-host', root), n = h.cloneNode(false); h.replaceWith(n); $('#project', root).innerHTML = names.map(x => `<option value="${safe(x)}" ${x === k ? 'selected' : ''}>${safe(x.slice(3))}</option>`).join(''); lab = codeLab(n, { files: loadWork('code', k) || playgroundFiles, start: playgroundFiles, onSave: f => { saveWork('code', k, f); touchDay(); } }); };
+  root.innerHTML = `<div class="wrap full"><header class="head line"><div><h1>Code studio</h1><p>Your own pages. They save by themselves.</p></div><div class="row"><label class="sel">Project <select id="project"></select></label><button class="btn" data-new>${icon('plus', 18)} New project</button>${framed ? `<button class="btn quiet" data-cp>${icon('copy', 18)} Copy my page</button>` : `<button class="btn quiet" data-dl>${icon('down', 18)} Download</button>`}</div></header><div class="snips"><button data-ref><b>Code reference</b></button><span>Add:</span>${snippets.map((s, i) => `<button data-snip="${i}">${s[0]}</button>`).join('')}</div><div class="lab-host"></div></div>`;
+  const load = k => { lab?.stop(); $('.codelab', root)?.remove(); cur = k; const h = $('.lab-host', root), n = h.cloneNode(false); h.replaceWith(n); $('#project', root).innerHTML = names.map(x => `<option value="${safe(x)}" ${x === k ? 'selected' : ''}>${safe(x.slice(3))}</option>`).join(''); lab = codeLab(n, { files: loadWork('code', k) || playgroundFiles, start: playgroundFiles, onSave: f => { saveWork('code', k, f); touchDay(); } }); };
   on(root, 'change', '#project', (e, s) => load(s.value)); on(root, 'click', '[data-snip]', (e, b) => { const s = snippets[b.dataset.snip]; lab.insert(s[1], s[2]); });
-  on(root, 'click', '[data-new]', async () => { const { v, form } = await dialog(`<h3>New project</h3><label>Name<input id="project-name" name="n" maxlength="40" autocomplete="off" placeholder="My shop page"></label><div class="row end"><button class="btn quiet" data-v="">Cancel</button><button class="btn main" data-v="ok">Create</button></div>`); if (!v || !form.n.trim()) return; const k = 'my:' + form.n.trim(); if (!names.includes(k)) names.unshift(k); saveWork('code', k, loadWork('code', k) || playgroundFiles); load(k); });
-  on(root, 'click', '[data-dl]', () => { Object.entries(lab.files).forEach(([n, t], i) => setTimeout(() => download(n, t), i * 300)); toast('Put the three files in one folder, then open index.html.'); });
+  on(root, 'click', '[data-new]', async () => {
+    const { v, form } = await dialog(`<h3>New project</h3><label for="project-name">Name</label><input id="project-name" name="n" maxlength="40" autocomplete="off" placeholder="My shop page"><p class="mut" style="margin-top:16px">Choose how to start. Everything can be changed.</p><div class="starters">${starters.map((s, i) => `<button data-v="s${i}" class="${i ? '' : 'main'}"><b>${s.name}</b><small>${s.about}</small></button>`).join('')}</div><div class="row end"><button class="btn quiet" data-v="">Cancel</button></div>`, { wide: true });
+    if (!v) return; const s = starters[+v.slice(1)]; let n = form.n.trim() || s.name, k = 'my:' + n, i = 2; while (names.includes(k)) k = `my:${n} ${i++}`; names.unshift(k); saveWork('code', k, structuredClone(s.files)); load(k); toast(`${k.slice(3)} is ready`);
+  });
+  on(root, 'click', '[data-ref]', () => {
+    const d = document.createElement('dialog'); d.className = 'dlg wide find ref'; let f = 'index.html'; document.body.append(d); d.showModal();
+    const draw = () => { d.innerHTML = `<div class="find-top"><div class="seg">${[['index.html', 'HTML'], ['styles.css', 'CSS'], ['script.js', 'JavaScript']].map(([k, t]) => `<button data-f="${k}" class="${k === f ? 'on' : ''}">${t}</button>`).join('')}</div><span style="flex:1"></span><button class="iconbtn" data-x aria-label="Close">${icon('x')}</button></div><div class="find-out"><ul>${reference[f].map(([n, w, c], i) => `<li><div><b>${n}</b><p class="mut">${w}</p></div><pre>${paint(f, c.trim())}</pre><button class="btn quiet small" data-add="${i}">Add</button></li>`).join('')}</ul></div>`; }; draw();
+    on(d, 'click', '[data-f]', (e, b) => { f = b.dataset.f; draw(); }); on(d, 'click', '[data-x]', () => d.close()); d.addEventListener('close', () => d.remove()); d.addEventListener('click', e => { if (e.target === d) d.close(); });
+    on(d, 'click', '[data-add]', (e, b) => { const [n, , c] = reference[f][b.dataset.add]; d.close(); if (lab.files[f] === undefined) return toast(`This project has no ${f}.`, 'bad'); lab.insert(f, c); toast(`${n} added to ${f}`); });
+  });
+  on(root, 'click', '[data-dl]', () => { download(cur.slice(3).replace(/[^\p{L}\d ._-]/gu, '').trim().replace(/\s+/g, '-').toLowerCase() + '.html', oneFile(lab.files), 'text/html'); toast('Saved as one file. Open it in any browser, or send it to a friend.'); });
+  on(root, 'click', '[data-cp]', () => copy(oneFile(lab.files), 'Copied as one file. Paste it into a text editor.'));
   load(cur); return () => lab.stop();
 }
 export function office(root, tab = 'sheet') {
@@ -155,15 +181,7 @@ export function office(root, tab = 'sheet') {
   const show = k => { cur?.stop(); $$('[data-tab]', root).forEach(b => b.classList.toggle('on', b.dataset.tab === k)); const o = $('.tool', root), n = o.cloneNode(false); o.replaceWith(n); cur = open(k, n, { saved: loadWork('office', 'my-' + k), onSave: d => { saveWork('office', 'my-' + k, d); touchDay(); } }); };
   on(root, 'click', '[data-tab]', (e, b) => show(b.dataset.tab)); show(T[tab] ? tab : 'sheet'); return () => cur.stop();
 }
-function saveRound(r, keys) { const t = { ...(D.state.typing || {}) }, K = { ...(t.keys || {}) }; for (const k in keys) { const o = K[k] || [0, 0]; K[k] = [o[0] + keys[k][0], o[1] + keys[k][1]]; if (K[k][0] + K[k][1] > 80) K[k] = K[k].map(n => Math.round(n / 2)); } setState('typing', { ...t, keys: K, runs: [...(t.runs || []), r].slice(-60), best: r.a >= 80 ? Math.max(t.best || 0, r.w) : t.best || 0, at: Date.now() }); touchDay(); }
 export const trend = (runs, k = 'w') => { if (runs.length < 2) return ''; const v = runs.map(r => r[k]), m = Math.max(...v, 5), X = i => 8 + i * (384 / (v.length - 1)), Y = n => 92 - n / m * 76; return `<svg class="trend" viewBox="0 0 400 104" role="img" aria-label="Words a minute over ${v.length} rounds, from ${v[0]} to ${v[v.length - 1]}"><path class="area" d="M${X(0)} 100${v.map((n, i) => `L${X(i)} ${Y(n)}`).join('')}L${X(v.length - 1)} 100z"/><path class="ln" d="M${v.map((n, i) => `${X(i)} ${Y(n)}`).join('L')}"/><circle cx="${X(v.length - 1)}" cy="${Y(v[v.length - 1])}" r="5"/></svg>`; };
-export function typing(root, tab = 'train') {
-  let cur; root.innerHTML = `<div class="wrap full"><header class="head line"><div><h1>Typing</h1><p>Right finger first. Speed comes by itself.</p></div><div class="seg"><button data-tab="train">Train</button><button data-tab="fish">Fishing game</button></div></header><div class="ty"><div class="tool"></div><aside class="block"></aside></div></div>`;
-  const side = () => { const t = D.state.typing || {}, r = t.runs || []; $('aside', root).innerHTML = `<h2>Your typing</h2><div class="nums"><div><strong>${t.best || 0}</strong><span>best words a minute</span></div><div><strong>${r.length ? Math.round(r.slice(-10).reduce((n, x) => n + x.a, 0) / Math.min(10, r.length)) : 0}%</strong><span>accuracy, last ten rounds</span></div></div>${trend(r.slice(-20))}<p class="mut">${r.length > 1 ? 'Words a minute, last twenty rounds.' : 'Finish two rounds to see your progress line.'}</p>`; };
-  const show = k => { cur?.stop(); $$('[data-tab]', root).forEach(b => b.classList.toggle('on', b.dataset.tab === k)); const o = $('.tool', root), n = o.cloneNode(false); o.replaceWith(n); cur = k === 'fish' ? fishing(n, { best: D.state.typing?.fish || 0, onEnd: s => { const t = D.state.typing || {}; if (s > (t.fish || 0)) setState('typing', { ...t, fish: s, at: Date.now() }); touchDay(); } }) : trainer(n, { typing: D.state.typing, level: 'home', onRound: (r, keys) => { saveRound(r, keys); side(); } }); root.tool = cur; };
-  on(root, 'click', '[data-tab]', (e, b) => show(b.dataset.tab)); side(); show(tab); return () => cur.stop();
-}
-
 /* ---------- Certificate ---------- */
 export function certificate(root) {
   const c = courseOf(D.user), left = c.lessons.length - D.progress.size;
